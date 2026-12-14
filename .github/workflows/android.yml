@@ -18,8 +18,16 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile and check Android project
         run: ./gradlew --no-daemon clean build
       - name: Test audio editing
         run: node --test tests/audio-edit.test.cjs
+      - name: Publish debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsk-audionyx-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
