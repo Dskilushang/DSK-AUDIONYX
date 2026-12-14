@@ -1,0 +1,104 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+
+function environment() {
+  const elements = new Map();
+  function element(id = '') {
+    if (!elements.has(id)) elements.set(id, {
+      dataset: {}, style: {}, classList: {add(){}, remove(){}, toggle(){}},
+      addEventListener(){}, appendChild(){}, append(){}, querySelector(){return element(id + '-child')},
+      getBoundingClientRect(){return {width: 0, height: 0}},
+      setPointerCapture(){}, textContent: '', value: '', innerHTML: ''
+    });
+    return elements.get(id);
+  }
+  class Buffer {
+    constructor(channels, length, sampleRate) {
+      if (length < 1) throw Error('Invalid buffer length');
+      this.numberOfChannels = channels; this.length = length; this.sampleRate = sampleRate;
+      this.duration = length / sampleRate;
+      this.data = Array.from({length: channels}, () => new Float32Array(length));
+    }
+    getChannelData(channel) { return this.data[channel]; }
+    copyToChannel(data, channel) { this.data[channel].set(data); }
+  }
+  class AudioContext { createBuffer(...args) { return new Buffer(...args); } }
+  const document = {getElementById: element, querySelector: element, querySelectorAll(){return []}, createElement(){return element(Math.random())}};
+  const window = {AudioContext, addEventListener(){}};
+  const sandbox = {document, window, console, requestAnimationFrame(){return 1}, cancelAnimationFrame(){}, setTimeout(){}, clearTimeout(){}, Float32Array, Blob};
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync('app/src/main/assets/js/app.js', 'utf8'), sandbox);
+  const run = code => vm.runInContext(code, sandbox);
+  run("assets.push({id:'a',name:'a.wav',buffer:ctx().createBuffer(1,100,100)});selectAsset('a');assets[0].buffer.getChannelData(0).fill(0.5)");
+  return {run};
+}
+
+test('edit, undo and redo preserve history', () => {
+  const {run} = environment();
+  run("selection={start:0,end:.5};editAction('silence')");
+  assert.equal(run('assets[0].buffer.getChannelData(0)[0]'), 0);
+  run('undo()');
+  assert.equal(run('assets[0].buffer.getChannelData(0)[0]'), 0.5);
+  run('redo()');
+  assert.equal(run('assets[0].buffer.getChannelData(0)[0]'), 0);
+});
+
+test('delete and paste at boundaries do not create empty buffers', () => {
+  const {run} = environment();
+  run("selection={start:0,end:.5};editAction('copy');editAction('delete')");
+  assert.equal(run('assets[0].buffer.length'), 50);
+  run("playhead=0;selection={start:0,end:0};editAction('paste')");
+  assert.equal(run('assets[0].buffer.length'), 100);
+  run("selection={start:.5,end:1};editAction('delete')");
+  assert.equal(run('assets[0].buffer.length'), 50);
+});
+
+test('switching assets clears history', () => {
+  const {run} = environment();
+  run("selection={start:0,end:.5};editAction('silence');assets.push({id:'b',name:'b.wav',buffer:ctx().createBuffer(1,100,100)});selectAsset('b')");
+  assert.equal(run('undoStack.length'), 0);
+});
+
+
+test('multitrack session enforces the twelve-track limit', () => {
+  const {run} = environment();
+  run("for(let i=0;i<13;i++) addToTimeline(assets[0])");
+  assert.equal(run('timelineTracks.length'), 12);
+});
+
+test('split targets the selected clip, not an overlapping track', () => {
+  const {run} = environment();
+  run("addToTimeline(assets[0]);addToTimeline(assets[0]);timelineCursor=.5;document.getElementById('splitClip').onclick()");
+  assert.equal(run('timelineTracks[0].clips.length'), 1);
+  assert.equal(run('timelineTracks[1].clips.length'), 2);
+  assert.equal(run('timelineTracks[1].clips[0].duration'), 0.5);
+  assert.equal(run('timelineTracks[1].clips[1].sourceStart'), 0.5);
+});
+
+test('split outside selected clip leaves all tracks unchanged', () => {
+  const {run} = environment();
+  run("addToTimeline(assets[0]);addToTimeline(assets[0]);timelineTracks[1].clips[0].start=2;timelineCursor=.5;document.getElementById('splitClip').onclick()");
+  assert.equal(run('timelineTracks[0].clips.length'), 1);
+  assert.equal(run('timelineTracks[1].clips.length'), 1);
+});
+
+test('presets use valid effects and produce independent parameter objects', () => {
+  const {run} = environment();
+  assert.equal(run("Object.values(PRESET_FACTORIES).every(make => make().every(fx => !!PLUGIN_DEFS[fx.type]))"), true);
+  assert.equal(run("(()=>{const a=PRESET_FACTORIES.radioVoice(),b=PRESET_FACTORIES.radioVoice();a[0].params.low=99;return b[0].params.low!==99})()"), true);
+});
+
+test('WAV encoder writes PCM header and interleaved samples', async () => {
+  const {run} = environment();
+  const blob = run("(()=>{const b=ctx().createBuffer(2,2,48000);b.getChannelData(0).set([1,-1]);b.getChannelData(1).set([0,.5]);return wavBlob(b)})()");
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const view = new DataView(bytes.buffer);
+  assert.equal(Buffer.from(bytes.subarray(0,4)).toString(), 'RIFF');
+  assert.equal(Buffer.from(bytes.subarray(8,12)).toString(), 'WAVE');
+  assert.equal(view.getUint16(22, true), 2);
+  assert.equal(view.getUint32(24, true), 48000);
+  assert.equal(view.getUint32(40, true), 8);
+  assert.deepEqual([44,46,48,50].map(i => view.getInt16(i,true)), [32767,0,-32768,16383]);
+});

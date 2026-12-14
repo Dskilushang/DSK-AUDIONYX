@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
             }
             pendingExportBytes = bytes
             val safeName = filename.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                .ifBlank { "WaveBench-Export.wav" }
+                .ifBlank { "DSK-AUDIONYX-Export.wav" }
             runOnUiThread { createWavFile.launch(safeName) }
         }
 

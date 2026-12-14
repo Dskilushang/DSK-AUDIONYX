@@ -7,5 +7,5 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 
-rootProject.name = "WaveBench"
+rootProject.name = "DSK-AUDIONYX"
 include(":app")
