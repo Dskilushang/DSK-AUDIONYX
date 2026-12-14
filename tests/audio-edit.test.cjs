@@ -129,3 +129,12 @@ test('desktop panels collapse independently', () => {
   assert.equal(run("document.getElementById('app').classList.contains('files-collapsed')"), true);
   assert.equal(run("document.getElementById('app').classList.contains('inspector-collapsed')"), true);
 });
+
+test('tablet layout uses collapsible FILES and overlay INSPECTOR controls', () => {
+  const {run} = environment();
+  run("window.innerWidth=800;document.getElementById('filesToggle').onclick();document.getElementById('inspectorToggle').onclick()");
+  assert.equal(run("document.getElementById('app').classList.contains('files-collapsed')"), true);
+  assert.equal(run("document.getElementById('app').classList.contains('inspector-open')"), true);
+  run("document.getElementById('inspectorClose').onclick()");
+  assert.equal(run("document.getElementById('app').classList.contains('inspector-open')"), false);
+});
