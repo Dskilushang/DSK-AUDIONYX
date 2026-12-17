@@ -7,7 +7,7 @@ function environment() {
   const elements = new Map();
   function element(id = '') {
     if (!elements.has(id)) elements.set(id, {
-      dataset: {}, style: {}, classList: {add(){}, remove(){}, toggle(){}},
+      dataset: {}, style: {}, classList: (()=>{const values=new Set();return{add(v){values.add(v)},remove(v){values.delete(v)},toggle(v,force){const on=force===undefined?!values.has(v):Boolean(force);if(on)values.add(v);else values.delete(v);return on},contains(v){return values.has(v)}}})(),
       addEventListener(){}, appendChild(){}, append(){}, querySelector(){return element(id + '-child')},
       getBoundingClientRect(){return {width: 0, height: 0}},
       setPointerCapture(){}, textContent: '', value: '', innerHTML: ''
@@ -26,7 +26,7 @@ function environment() {
   }
   class AudioContext { createBuffer(...args) { return new Buffer(...args); } }
   const document = {getElementById: element, querySelector: element, querySelectorAll(){return []}, createElement(){return element(Math.random())}};
-  const window = {AudioContext, addEventListener(){}};
+  const window = {AudioContext, innerWidth: 1024, addEventListener(){}};
   const sandbox = {document, window, console, requestAnimationFrame(){return 1}, cancelAnimationFrame(){}, setTimeout(){}, clearTimeout(){}, Float32Array, Blob};
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync('app/src/main/assets/js/app.js', 'utf8'), sandbox);
@@ -101,4 +101,40 @@ test('WAV encoder writes PCM header and interleaved samples', async () => {
   assert.equal(view.getUint32(24, true), 48000);
   assert.equal(view.getUint32(40, true), 8);
   assert.deepEqual([44,46,48,50].map(i => view.getInt16(i,true)), [32767,0,-32768,16383]);
+});
+
+test('selecting an asset returns to Waveform and closes FILES', () => {
+  const {run} = environment();
+  run("document.getElementById('app').classList.add('files-open');setMode('multi');selectAsset('a')");
+  assert.equal(run('mode'), 'wave');
+  assert.equal(run("document.getElementById('app').classList.contains('files-open')"), false);
+  assert.equal(run("document.getElementById('app').classList.contains('files-collapsed')"), true);
+});
+
+test('mobile FILES and INSPECTOR panels can be opened and closed', () => {
+  const {run} = environment();
+  run("window.innerWidth=400;document.getElementById('filesToggle').onclick();");
+  assert.equal(run("document.getElementById('app').classList.contains('files-open')"), true);
+  run("document.getElementById('filesClose').onclick()");
+  assert.equal(run("document.getElementById('app').classList.contains('files-open')"), false);
+  run("document.getElementById('inspectorToggle').onclick()");
+  assert.equal(run("document.getElementById('app').classList.contains('inspector-open')"), true);
+  run("document.getElementById('inspectorClose').onclick()");
+  assert.equal(run("document.getElementById('app').classList.contains('inspector-open')"), false);
+});
+
+test('desktop panels collapse independently', () => {
+  const {run} = environment();
+  run("window.innerWidth=1200;document.getElementById('filesToggle').onclick();document.getElementById('filesToggle').onclick();document.getElementById('inspectorToggle').onclick()");
+  assert.equal(run("document.getElementById('app').classList.contains('files-collapsed')"), true);
+  assert.equal(run("document.getElementById('app').classList.contains('inspector-collapsed')"), true);
+});
+
+test('tablet layout uses collapsible FILES and overlay INSPECTOR controls', () => {
+  const {run} = environment();
+  run("window.innerWidth=800;document.getElementById('filesToggle').onclick();document.getElementById('filesToggle').onclick();document.getElementById('inspectorToggle').onclick()");
+  assert.equal(run("document.getElementById('app').classList.contains('files-collapsed')"), true);
+  assert.equal(run("document.getElementById('app').classList.contains('inspector-open')"), true);
+  run("document.getElementById('inspectorClose').onclick()");
+  assert.equal(run("document.getElementById('app').classList.contains('inspector-open')"), false);
 });
