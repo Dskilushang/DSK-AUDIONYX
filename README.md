@@ -36,4 +36,4 @@ node --test tests/audio-edit.test.cjs
 
 La compilation Android et le fonctionnement sur appareil restent à vérifier : ils n'ont pas pu être testés dans l'environnement utilisé pour ces modifications.
 
-L'application permet actuellement d'importer des fichiers audio, de modifier une copie en mémoire, de créer un mix multipiste avec des effets et d'exporter en WAV. Les projets ne sont pas encore sauvegardés de manière persistante ; exporter son travail avant de fermer l'application. L'enregistrement audio n'est pas encore implémenté.
+L'application permet actuellement d'importer des fichiers audio, de modifier une copie en mémoire, de créer un mix multipiste avec des effets et d'exporter en WAV. L'import affiche maintenant la progression fichier par fichier et libère la référence au tampon de lecture après décodage ; les formes d'onde réutilisent des enveloppes min/max mises en cache par résolution. Les projets ne sont pas encore sauvegardés de manière persistante ; exporter son travail avant de fermer l'application. L'enregistrement audio n'est pas encore implémenté.
