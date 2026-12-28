@@ -147,3 +147,13 @@ test('waveform peak data is cached by buffer, channel and display resolution', (
   assert.ok(Math.abs(run("getWavePeaks(assets[0].buffer,0,10).max[0]") - 0.8) < 1e-6);
   assert.equal(run("getWavePeaks(assets[0].buffer,0,20)!==getWavePeaks(assets[0].buffer,0,10)"), true);
 });
+
+test('wave playback starts at the cursor and loops the selected range or full asset', () => {
+  const {run} = environment();
+  const selected = run("JSON.stringify(getWavePlaybackRange(10,{start:2,end:5},3))");
+  assert.deepEqual(JSON.parse(selected), {start:3,end:5,loopStart:2,loopEnd:5,hasSelection:true});
+  const outside = run("JSON.stringify(getWavePlaybackRange(10,{start:2,end:5},7))");
+  assert.deepEqual(JSON.parse(outside), {start:2,end:5,loopStart:2,loopEnd:5,hasSelection:true});
+  const full = run("JSON.stringify(getWavePlaybackRange(10,{start:0,end:0},4))");
+  assert.deepEqual(JSON.parse(full), {start:4,end:10,loopStart:0,loopEnd:10,hasSelection:false});
+});
