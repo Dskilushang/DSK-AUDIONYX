@@ -138,3 +138,12 @@ test('tablet layout uses collapsible FILES and overlay INSPECTOR controls', () =
   run("document.getElementById('inspectorClose').onclick()");
   assert.equal(run("document.getElementById('app').classList.contains('inspector-open')"), false);
 });
+
+test('waveform peak data is cached by buffer, channel and display resolution', () => {
+  const {run} = environment();
+  run("assets[0].buffer.getChannelData(0).fill(0);assets[0].buffer.getChannelData(0)[0]=-.75;assets[0].buffer.getChannelData(0)[1]=.8");
+  assert.equal(run("(()=>{const first=getWavePeaks(assets[0].buffer,0,10);const second=getWavePeaks(assets[0].buffer,0,10);return first===second})()"), true);
+  assert.equal(run("getWavePeaks(assets[0].buffer,0,10).min[0]"), -0.75);
+  assert.equal(run("getWavePeaks(assets[0].buffer,0,10).max[0]"), 0.8);
+  assert.equal(run("getWavePeaks(assets[0].buffer,0,20)!==getWavePeaks(assets[0].buffer,0,10)"), true);
+});
