@@ -52,7 +52,7 @@
       <div class="editor-content" id="waveView">
         <div class="empty-editor" id="waveEmpty"><div><div class="bigicon">〰</div><strong>Waveform Editor</strong>Select a file to view its waveform, select a time range, and edit it non-destructively in this working copy.</div></div>
         <div class="wave-wrap hidden" id="waveWrap">
-          <div class="wave-hint">Drag over the waveform to select audio. Edits affect the in-memory working copy; the original file remains unchanged.</div>
+          <div class="wave-hint">Tap to place the playhead. Drag to create a selection; drag either selection handle to refine its limits. LOOP repeats the selected range, or the full file when nothing is selected.</div>
           <div class="canvas-wrap"><canvas id="waveCanvas" class="wave-canvas"></canvas></div>
           <div class="selection-info"><span>IN <strong id="selIn">00:00.000</strong></span><span>OUT <strong id="selOut">00:00.000</strong></span><span>LENGTH <strong id="selLen">00:00.000</strong></span><span id="waveFormat">—</span></div>
         </div>
